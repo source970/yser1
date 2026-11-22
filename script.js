@@ -134,8 +134,10 @@ import { addDoc, collection, db, doc, onSnapshot, serverTimestamp } from "./fire
   function variantSwatchesHtml(product, selected = selectedVariant(product), context = "card") {
     const variants = productVariants(product);
     if (!variants.length) return "";
-    return `<div class="variant-swatches ${context === "modal" ? "modal-variant-swatches" : ""}" role="group" aria-label="اختر لون ${escapeHtml(product.name)}">
-      ${variants.map((variant) => `<button type="button" class="variant-swatch ${selected?.id === variant.id ? "active" : ""} ${variant.stock === 0 ? "sold-out" : ""}" style="--swatch:${variant.color}" data-select-variant="${escapeHtml(variant.id)}" data-variant-product="${product.id}" title="${escapeHtml(variant.name)}${variant.stock === 0 ? " — نافذ" : ""}" aria-label="${escapeHtml(variant.name)}" aria-pressed="${selected?.id === variant.id}"><i></i></button>`).join("")}
+    return `<div class="variant-swatches ${context === "modal" ? "modal-variant-swatches" : ""} ${variants.length > 6 ? "many-variants" : ""}" role="group" aria-label="اختر لون ${escapeHtml(product.name)}">
+      <div class="variant-swatch-list">
+        ${variants.map((variant) => `<button type="button" class="variant-swatch ${selected?.id === variant.id ? "active" : ""} ${variant.stock === 0 ? "sold-out" : ""}" style="--swatch:${variant.color}" data-select-variant="${escapeHtml(variant.id)}" data-variant-product="${product.id}" title="${escapeHtml(variant.name)}${variant.stock === 0 ? " — نافذ" : ""}" aria-label="${escapeHtml(variant.name)}" aria-pressed="${selected?.id === variant.id}"><i></i></button>`).join("")}
+      </div>
       <span class="selected-variant-name">${escapeHtml(selected?.name || "")}</span>
     </div>`;
   }
