@@ -99,10 +99,10 @@ import { addDoc, collection, db, doc, onSnapshot, serverTimestamp } from "./fire
     return Number.isFinite(numericId) ? numericId : 0;
   }
 
-  function productArtwork(product, variant = selectedVariant(product)) {
+  function productArtwork(product, variant = selectedVariant(product), eager = false) {
     const image = variant?.image || product.image;
     if (image) {
-      return `<div class="product-art remote-image" style="--accent:${variant?.color || product.color || "#f6aa1c"}"><img src="${image}" alt="${escapeHtml(product.name)}${variant ? ` — ${escapeHtml(variant.name)}` : ""}"><small>HORIZON 3D SELECT</small></div>`;
+      return `<div class="product-art remote-image" style="--accent:${variant?.color || product.color || "#f6aa1c"}"><img src="${image}" ${eager ? 'fetchpriority="high"' : 'loading="lazy" fetchpriority="low"'} decoding="async" alt="${escapeHtml(product.name)}${variant ? ` — ${escapeHtml(variant.name)}` : ""}"><small>HORIZON 3D SELECT</small></div>`;
     }
     const art = {
       printer: `<div class="mini-printer"><i></i><b></b><span></span></div>`,
@@ -293,7 +293,7 @@ import { addDoc, collection, db, doc, onSnapshot, serverTimestamp } from "./fire
     }).filter((entry) => entry.quantity > 0 && entry.product);
     $("#cartItems").innerHTML = entries.map(({ key, quantity, product: p, variant }) => {
       return `<article class="cart-row">
-        <div class="cart-thumb">${productArtwork(p, variant)}</div>
+        <div class="cart-thumb">${productArtwork(p, variant, true)}</div>
         <div><h4>${p.name}</h4>${variant ? `<span class="cart-variant"><i style="--swatch:${variant.color}"></i>${escapeHtml(variant.name)}</span>` : ""}<b>${money(discountedPrice(p))}</b><div class="qty"><button data-minus="${escapeHtml(key)}">−</button><span>${quantity}</span><button data-plus="${escapeHtml(key)}" ${quantity >= productStock(p, variant?.id) ? "disabled" : ""}>＋</button></div></div>
         <button class="remove" data-remove="${escapeHtml(key)}" aria-label="حذف">×</button>
       </article>`;
@@ -326,7 +326,7 @@ import { addDoc, collection, db, doc, onSnapshot, serverTimestamp } from "./fire
     const variant = selectedVariant(p);
     const pricing = productPricing(p);
     const stock = productStock(p, variant?.id);
-    $("#modalContent").innerHTML = `<div class="modal-grid"><div><div class="modal-product-art">${productArtwork(p, variant)}${variantSwatchesHtml(p, variant, "modal")}</div></div><div><small>${p.categoryLabel}</small><h2>${p.name}</h2><div class="rating"><span>★★★★★</span> ${p.rating} (${p.reviews} تقييماً)</div><p>${p.description || "منتج مختار بعناية بجودة موثوقة وضمان من Horizon 3D Store."}</p><div class="price big"><b>${money(pricing.sale)}</b>${pricing.compareAt ? `<del>${money(pricing.compareAt)}</del>` : ""}</div><p class="stock">● متوفر الآن — ${stock} قطع</p><div class="modal-actions"><button class="btn primary" id="modalAdd">أضف للسلة</button><button class="btn modal-back" id="modalBack">رجوع للمنتجات</button></div></div></div>`;
+    $("#modalContent").innerHTML = `<div class="modal-grid"><div><div class="modal-product-art">${productArtwork(p, variant, true)}${variantSwatchesHtml(p, variant, "modal")}</div></div><div><small>${p.categoryLabel}</small><h2>${p.name}</h2><div class="rating"><span>★★★★★</span> ${p.rating} (${p.reviews} تقييماً)</div><p>${p.description || "منتج مختار بعناية بجودة موثوقة وضمان من Horizon 3D Store."}</p><div class="price big"><b>${money(pricing.sale)}</b>${pricing.compareAt ? `<del>${money(pricing.compareAt)}</del>` : ""}</div><p class="stock">● متوفر الآن — ${stock} قطع</p><div class="modal-actions"><button class="btn primary" id="modalAdd">أضف للسلة</button><button class="btn modal-back" id="modalBack">رجوع للمنتجات</button></div></div></div>`;
     const stockLabel = $("#modalContent .stock");
     stockLabel.textContent = stock === 0 ? "نافذ حاليًا" : `متوفر الآن — ${stock} قطعة`;
     stockLabel.classList.toggle("out", stock === 0);
