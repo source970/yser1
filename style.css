@@ -87,8 +87,8 @@ body.intro-active{overflow:hidden}
 @media(max-width:640px){.modal-grid>div:first-child{height:auto;min-height:0}}
 
 /* Small developer shortcut at the end of the profile */
-.developer-link{width:max-content;display:flex;align-items:center;gap:6px;margin:18px auto 0;padding:7px 12px;border:1px solid color-mix(in srgb,#2aabee 45%,var(--line));border-radius:999px;background:color-mix(in srgb,#2aabee 9%,var(--surface));color:#2aabee;font-size:10px;font-weight:900}
-.developer-link:hover{transform:translateY(-2px);border-color:#2aabee;background:color-mix(in srgb,#2aabee 15%,var(--surface))}
+.developer-link{width:max-content;display:flex;align-items:center;gap:6px;margin:18px auto 0;padding:7px 12px;border:1px solid color-mix(in srgb,#20a85b 45%,var(--line));border-radius:999px;background:color-mix(in srgb,#20a85b 9%,var(--surface));color:#20a85b;font-size:10px;font-weight:900}
+.developer-link:hover{transform:translateY(-2px);border-color:#20a85b;background:color-mix(in srgb,#20a85b 15%,var(--surface))}
 
 /* Slightly larger text inside product cards */
 .product-info>small{font-size:11px}
