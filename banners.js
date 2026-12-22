@@ -1,4 +1,5 @@
-import { db, doc, onSnapshot } from './firebase.js?v=20260803-stock-3';
+import { db, doc, onSnapshot } from './firebase.js?v=horizon-offline-v1';
+import { cachedPublic, savePublic } from './public-cache.js?v=1';
 
 const root = document.querySelector('#storeBanners');
 const viewport = document.querySelector('#bannerViewport');
@@ -68,4 +69,10 @@ viewport.addEventListener('pointerdown', event => { startX = event.clientX; });
 viewport.addEventListener('pointerup', event => { if (startX === null) return; const delta = event.clientX - startX; startX = null; if (Math.abs(delta) >= 40) move(delta > 0 ? 1 : -1); });
 viewport.addEventListener('pointercancel', () => { startX = null; });
 document.addEventListener('visibilitychange', schedule);
-onSnapshot(doc(db, 'settings', 'store'), snapshot => update(snapshot.data()?.bannerImages), error => { console.warn('تعذر تحميل الإعلانات', error); });
+if(!navigator.onLine) update(cachedPublic('banners',[]));
+window.addEventListener('offline',()=>update(cachedPublic('banners',[])));
+onSnapshot(doc(db, 'settings', 'store'), {includeMetadataChanges:true}, snapshot => {
+  if(snapshot.metadata?.fromCache) { if(!navigator.onLine) update(cachedPublic('banners',[])); return; }
+  const items=(snapshot.data()?.bannerImages || []).filter(item=>item&&typeof item.url==='string').slice(0,6).map(({url})=>({url}));
+  savePublic('banners',items); update(items);
+}, error => { console.warn('تعذر تحميل الإعلانات', error); if(!navigator.onLine) update(cachedPublic('banners',[])); });

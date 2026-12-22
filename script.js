@@ -1,9 +1,21 @@
-import { addDoc, collection, db, doc, onSnapshot, serverTimestamp } from "./firebase.js?v=20260803-stock-3";
+import { collection, db, doc, onSnapshot, runTransaction, serverTimestamp } from "./firebase.js?v=horizon-offline-v1";
+import { cachedPublic, savePublic, publicProduct } from './public-cache.js?v=1';
 
 (() => {
-  const products = [];
-  let categories = [];
-  let deliveryCost = 5000;
+  const products = cachedPublic('products', []);
+  let categories = cachedPublic('categories', []);
+  let deliveryCost = cachedPublic('delivery', 5000);
+  const fresh = {products:false,categories:false,settings:false};
+  const canOrder = () => navigator.onLine && fresh.products && fresh.settings;
+  function refreshConnection(){
+    const notice=document.querySelector('#connectionNotice');
+    const current=navigator.onLine && Object.values(fresh).every(Boolean);
+    notice.hidden=current;
+    notice.textContent=navigator.onLine?'جارٍ التحقق من أحدث بيانات المتجر — قد تكون المعلومات المعروضة محفوظة.':'أنت غير متصل — المعلومات المعروضة محفوظة، والطلبات متوقفة حتى عودة الاتصال.';
+  }
+  function markFresh(name,snapshot){fresh[name]=!snapshot.metadata?.fromCache;refreshConnection();return fresh[name];}
+  window.addEventListener('online',refreshConnection);
+  window.addEventListener('offline',()=>{Object.keys(fresh).forEach(k=>fresh[k]=false);refreshConnection();});
   const PROFILE_KEY = "horizon3d-profile";
   const MATERIAL_TYPES = ["PLA", "PLA+", "PETG", "ABS", "ASA", "TPU", "Like Marble", "Resin", "Water Wash Resin", "Standard Resin", "ABS Resin", "Tough Resin", "16K Resin"];
   const state = {
@@ -487,6 +499,7 @@ import { addDoc, collection, db, doc, onSnapshot, serverTimestamp } from "./fire
     $(errorId).textContent = message;
   }
   $("#checkoutBtn").onclick = () => {
+    if (!canOrder()) {showToast('يجب الاتصال بالمتجر وتحديث البيانات قبل إرسال الطلب');return;}
     clearFieldErrors();
     const savedProfile = readProfile();
     checkoutFields.name.value = savedProfile.name || "";
@@ -500,6 +513,7 @@ import { addDoc, collection, db, doc, onSnapshot, serverTimestamp } from "./fire
   checkoutFields.phone.oninput = () => { checkoutFields.phone.value = checkoutFields.phone.value.replace(/\D/g, "").slice(0, 11); };
   checkoutForm.onsubmit = async (e) => {
     e.preventDefault(); clearFieldErrors();
+    if (!canOrder()) {showToast('الطلبات متوقفة حتى عودة الاتصال وتحديث البيانات');return;}
     let valid = true;
     if (checkoutFields.name.value.trim().length < 2) { fieldError(checkoutFields.name,"#nameError","اكتب الاسم الكامل"); valid = false; }
     if (!/^\d{11}$/.test(checkoutFields.phone.value)) { fieldError(checkoutFields.phone,"#phoneError","رقم الهاتف يجب أن يكون 11 رقماً"); valid = false; }
@@ -546,7 +560,7 @@ import { addDoc, collection, db, doc, onSnapshot, serverTimestamp } from "./fire
       });
       const customer = Object.fromEntries(Object.entries(checkoutFields).map(([key, field]) => [key, field.value.trim()]));
       const subtotal = items.reduce((sum, item) => sum + item.lineTotal, 0);
-      await addDoc(collection(db, "orders"), {
+      const order = {
         reference: orderRef,
         customer,
         items,
@@ -557,7 +571,10 @@ import { addDoc, collection, db, doc, onSnapshot, serverTimestamp } from "./fire
         status: "pending",
         createdAt: serverTimestamp(),
         createdAtClient: new Date().toISOString(),
-      });
+      };
+      // Transactions fail offline instead of queuing a sale for automatic resend.
+      const orderDoc=doc(collection(db,'orders'));
+      await runTransaction(db, async transaction => { if(!canOrder()) throw new Error('Offline'); await transaction.get(doc(db,'settings','store')); if(!canOrder()) throw new Error('Offline'); transaction.set(orderDoc,order); });
       $("#orderReference").textContent = orderRef;
       $("#whatsappAdmin").href = `https://wa.me/9647721425703?text=${encodeURIComponent(`السلام عليكم، أود تذكيركم بمراجعة طلبي رقم ${orderRef}`)}`;
       state.cart = {}; saveState(); updateCart(); checkoutForm.reset();
@@ -575,7 +592,8 @@ import { addDoc, collection, db, doc, onSnapshot, serverTimestamp } from "./fire
   window.addEventListener("scroll", () => $("#backTop").classList.toggle("show", scrollY > 650));
   window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeCart(); });
 
-  onSnapshot(collection(db, "products"), (snapshot) => {
+  onSnapshot(collection(db, "products"), {includeMetadataChanges:true}, (snapshot) => {
+    if(!markFresh('products',snapshot)) return;
     const remoteProducts = snapshot.docs
       .map((item) => ({ docId: item.id, ...item.data() }))
       .filter((product) => product.active !== false && Number.isFinite(Number(product.id)))
@@ -588,6 +606,7 @@ import { addDoc, collection, db, doc, onSnapshot, serverTimestamp } from "./fire
         stock: productStock(product),
       }));
     products.splice(0, products.length, ...remoteProducts);
+    savePublic('products', remoteProducts.map(publicProduct));
     renderMaterialFilter();
     Object.keys(state.cart).forEach((key) => {
       if (!products.some((product) => product.id === parseCartKey(key).productId)) delete state.cart[key];
@@ -598,30 +617,38 @@ import { addDoc, collection, db, doc, onSnapshot, serverTimestamp } from "./fire
     updateCart();
   }, (error) => {
     console.error("Firebase products:", error);
+    fresh.products=false;refreshConnection();
     showToast("تعذر تحديث المنتجات، يتم عرض النسخة المحلية");
   });
 
-  onSnapshot(collection(db, "categories"), (snapshot) => {
+  onSnapshot(collection(db, "categories"), {includeMetadataChanges:true}, (snapshot) => {
+    if(!markFresh('categories',snapshot)) return;
     categories = snapshot.docs.map((item) => ({ docId: item.id, ...item.data() }));
+    savePublic('categories',categories.map(({docId,name,image})=>({docId,name,image})));
     renderCategories();
     renderProducts();
   }, (error) => {
     console.error("Firebase categories:", error);
+    fresh.categories=false;refreshConnection();
     showToast("تعذر تحديث أقسام المتجر");
   });
 
-  onSnapshot(doc(db, "settings", "store"), (snapshot) => {
+  onSnapshot(doc(db, "settings", "store"), {includeMetadataChanges:true}, (snapshot) => {
+    if(!markFresh('settings',snapshot)) return;
     const savedCost = Number(snapshot.data()?.deliveryCost);
     deliveryCost = Number.isFinite(savedCost) && savedCost >= 0 ? savedCost : 5000;
+    savePublic('delivery',deliveryCost);
     $("#shippingCost").textContent = money(deliveryCost);
     const cartProductsReady = Object.keys(state.cart).every((key) => products.some((product) => product.id === parseCartKey(key).productId));
     if (cartProductsReady) updateCart();
     if (checkoutModal.open && cartProductsReady) $("#checkoutOrderTotal").textContent = money(currentOrderTotal());
   }, (error) => {
     console.error("Firebase delivery settings:", error);
+    fresh.settings=false;refreshConnection();
     showToast("تعذر تحديث كلفة التوصيل");
   });
 
   setTheme(localStorage.getItem("printlab-theme") || "light");
-  renderCategories(); renderProducts(); updateCounts();
+  refreshConnection(); $("#shippingCost").textContent=money(deliveryCost);
+  renderCategories(); renderMaterialFilter(); renderProducts(); if(products.length) updateCart(); updateCounts();
 })();

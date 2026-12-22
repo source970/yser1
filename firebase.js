@@ -5,6 +5,7 @@ import {
   doc,
   getFirestore,
   onSnapshot,
+  runTransaction,
   serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/12.17.0/firebase-firestore.js";
 
@@ -20,4 +21,4 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
-export { addDoc, collection, db, doc, onSnapshot, serverTimestamp };
+export { addDoc, collection, db, doc, onSnapshot, runTransaction, serverTimestamp };

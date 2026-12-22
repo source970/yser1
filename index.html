@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="متجر Horizon 3D Store لمستلزمات الطباعة ثلاثية الأبعاد في العراق">
   <title>Horizon 3D Store | عالم الطباعة ثلاثية الأبعاد</title>
-  <link rel="stylesheet" href="style.css?v=horizon-speed-v1">
+  <link rel="stylesheet" href="style.css?v=horizon-offline-v1">
   <meta name="theme-color" content="#aebccb">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Horizon 3D">
@@ -40,6 +40,7 @@
     })();
   </script>
   <div class="announcement">توصيل إلى جميع محافظات العراق · الدفع عند الاستلام</div>
+  <div id="connectionNotice" role="status" hidden></div>
 
   <header class="site-header">
     <div class="header-main container">
@@ -310,7 +311,8 @@
     @media(max-width:640px){.bottom-dock{padding-inline:8px}.dock-item small{font-size:9px}.dock-cart small,.dock-categories small{font-size:11px}.modal-actions{flex-direction:column}}
   </style>
 
-  <script type="module" src="banners.js?v=horizon-speed-v1"></script>
-  <script type="module" src="script.js?v=horizon-speed-v1"></script>
+  <script type="module" src="banners.js?v=horizon-offline-v1"></script>
+  <script type="module" src="script.js?v=horizon-offline-v1"></script>
+  <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
 </body>
 </html>
